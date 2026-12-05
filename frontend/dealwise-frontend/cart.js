@@ -4,6 +4,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const cartDiv = document.getElementById("cartItems");
   const totalDiv = document.getElementById("cartTotal");
 
+  function escapeCartText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+  }
+
+  function cartImage(value) {
+    try {
+      const url = new URL(value || 'assets/placeholder.svg', location.href);
+      if (['https:', 'http:'].includes(url.protocol)) return escapeCartText(url.href);
+    } catch {}
+    return 'assets/placeholder.svg';
+  }
+
   function renderCart() {
     cartDiv.innerHTML = "";
     let total = 0;
@@ -33,16 +47,16 @@ document.addEventListener("DOMContentLoaded", () => {
       
       cartDiv.innerHTML += `
         <div class="cart-item">
-          <img src="${item.img || 'assets/placeholder.svg'}" alt="${item.title}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+          <img src="${cartImage(item.img)}" alt="${escapeCartText(item.title)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
           <div style="display:none; width:80px; height:80px; background:linear-gradient(135deg,#0040d4,#0066ff); display:flex; align-items:center; justify-content:center; font-size:40px; border-radius:12px;">🛍️</div>
           <div style="flex: 1; margin-left: 12px;">
-            <p style="font-weight: 600; margin: 0 0 4px;">${item.title}</p>
-            <p style="color: var(--accent); font-weight: 600; margin: 0 0 4px;">${item.price}</p>
-            <p style="color: var(--muted); font-size: 13px; margin: 0;">Quantity: ${quantity}</p>
+            <p style="font-weight: 600; margin: 0 0 4px;">${escapeCartText(item.title)}</p>
+            <p style="color: var(--accent); font-weight: 600; margin: 0 0 4px;">${escapeCartText(item.price)}</p>
+            <p style="color: var(--muted); font-size: 13px; margin: 0;">Quantity: ${escapeCartText(quantity)}</p>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
             <button onclick="updateQuantity(${i}, -1)" style="background: var(--muted); color: white; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: 600;">-</button>
-            <span style="min-width: 20px; text-align: center;">${quantity}</span>
+            <span style="min-width: 20px; text-align: center;">${escapeCartText(quantity)}</span>
             <button onclick="updateQuantity(${i}, 1)" style="background: var(--accent); color: #001; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: 600;">+</button>
             <button onclick="removeItem(${i})" style="background: #ff4757; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; margin-left: 8px;">Remove</button>
           </div>
@@ -73,126 +87,64 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  document.getElementById("checkoutBtn").addEventListener("click", () => {
-    if (cart.length === 0) {
-      alert("Your cart is empty!");
+  document.getElementById('checkoutBtn').addEventListener('click', () => {
+    if (cart.length === 0) return;
+    const token = localStorage.getItem('token');
+    if (!token) {
+      location.href = 'login.html';
       return;
     }
-    
-    // Show payment options
-    showPaymentOptions();
-  });
-  
-  function showPaymentOptions() {
-    const paymentDiv = document.createElement('div');
-    paymentDiv.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 9999; display: flex; align-items: center; justify-content: center;';
-    
-    paymentDiv.innerHTML = `
-      <div style="background: var(--card); padding: 40px; border-radius: 16px; max-width: 500px; width: 90%; position: relative;">
-        <button onclick="this.closest('div[style*=\"position: fixed\"]').remove()" 
-                style="position: absolute; top: 10px; right: 10px; background: transparent; border: none; color: var(--text); font-size: 24px; cursor: pointer;">×</button>
-        
-        <h2 style="color: var(--accent); margin-bottom: 24px; text-align: center;">Select Payment Method</h2>
-        
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
-          <button onclick="selectPayment('card')" 
-                  style="display: flex; align-items: center; gap: 12px; background: var(--card); border: 2px solid rgba(255,255,255,0.1); padding: 16px; border-radius: 12px; cursor: pointer; color: var(--text); transition: all 0.3s;">
-            <span style="font-size: 24px;">💳</span>
-            <span style="flex: 1; text-align: left; font-weight: 600;">Credit/Debit Card</span>
-          </button>
-          
-          <button onclick="selectPayment('upi')" 
-                  style="display: flex; align-items: center; gap: 12px; background: var(--card); border: 2px solid rgba(255,255,255,0.1); padding: 16px; border-radius: 12px; cursor: pointer; color: var(--text); transition: all 0.3s;">
-            <span style="font-size: 24px;">📱</span>
-            <span style="flex: 1; text-align: left; font-weight: 600;">UPI Payment</span>
-          </button>
-          
-          <button onclick="selectPayment('cod')" 
-                  style="display: flex; align-items: center; gap: 12px; background: var(--card); border: 2px solid rgba(255,255,255,0.1); padding: 16px; border-radius: 12px; cursor: pointer; color: var(--text); transition: all 0.3s;">
-            <span style="font-size: 24px;">💵</span>
-            <span style="flex: 1; text-align: left; font-weight: 600;">Cash on Delivery</span>
-          </button>
-        </div>
-        
-        <button id="payNowBtn" onclick="processPayment()" 
-                style="width: 100%; background: var(--accent); color: #001; border: none; padding: 14px; border-radius: 12px; font-weight: 700; font-size: 16px; cursor: pointer; opacity: 0.5;" disabled>
-          Pay Now
-        </button>
-      </div>
-    `;
-    
-    document.body.appendChild(paymentDiv);
-    
-    window.selectPayment = (method) => {
-      window.selectedPaymentMethod = method;
-      document.querySelectorAll('[onclick^="selectPayment"]').forEach(b => {
-        b.style.borderColor = 'rgba(255,255,255,0.1)';
-        b.style.background = 'var(--card)';
-      });
-      event.target.closest('button').style.borderColor = 'var(--accent)';
-      event.target.closest('button').style.background = 'rgba(0,200,255,0.1)';
-      document.getElementById('payNowBtn').style.opacity = '1';
-      document.getElementById('payNowBtn').disabled = false;
-    };
-  }
-  
-  window.processPayment = () => {
-    if (!window.selectedPaymentMethod) return;
-    
-    const cart = window.dealwiseCart.getCart();
-    let total = 0;
-    cart.forEach(item => {
-      const priceMatch = item.price.match(/₹([\d,]+)/);
-      const numericPrice = priceMatch ? parseFloat(priceMatch[1].replace(/,/g, '')) : 0;
-      total += numericPrice * (item.quantity || 1);
-    });
-    
-    // Persist order to localStorage for History page
-    try {
-      const ordersKey = 'dealwise_orders';
-      const existing = JSON.parse(localStorage.getItem(ordersKey) || '[]');
-      const nowISO = new Date().toISOString();
-      const newOrder = {
-        id: `ORD-${Date.now()}`,
-        date: nowISO.slice(0,10),
-        status: 'pending',
-        items: cart.map(ci => ({ name: ci.title, price: ci.price, quantity: ci.quantity || 1, image: 'assets/logo.svg' })),
-        total: `₹${total.toLocaleString('en-IN')}`
-      };
-      existing.unshift(newOrder);
-      localStorage.setItem(ordersKey, JSON.stringify(existing));
-    } catch(e) {}
+    if (cart.some(item => !/^d[1-9]\d*$/.test(String(item.id)))) {
+      totalDiv.insertAdjacentText('beforeend', ' Only items from the server catalog can be checked out.');
+      return;
+    }
 
-    // Show order confirmation
-    document.querySelectorAll('[style*="position: fixed"]').forEach(el => el.remove());
-    
-    const now = new Date();
-    const deliveryDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-    
-    const orderDiv = document.createElement('div');
-    orderDiv.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 9999; display: flex; align-items: center; justify-content: center;';
-    
-    orderDiv.innerHTML = `
-      <div style="background: var(--card); padding: 40px; border-radius: 16px; max-width: 500px; width: 90%; text-align: center;">
-        <div style="font-size: 64px; margin-bottom: 16px;">✅</div>
-        <h2 style="color: var(--accent); margin-bottom: 12px;">Order Placed Successfully!</h2>
-        <p style="color: var(--muted); margin-bottom: 20px;">Thank you for your purchase</p>
-        
-        <div style="background: rgba(0,200,255,0.1); padding: 20px; border-radius: 12px; margin: 20px 0;">
-          <p style="color: var(--text); margin: 8px 0;"><strong>Order Date:</strong> ${now.toLocaleDateString()}</p>
-          <p style="color: var(--text); margin: 8px 0;"><strong>Expected Delivery:</strong> ${deliveryDate.toLocaleDateString()}</p>
-          <p style="color: var(--accent); font-size: 24px; font-weight: 700; margin-top: 16px;">Total: ₹${total.toLocaleString()}</p>
-        </div>
-        
-        <button onclick="this.closest('div[style*=\"position: fixed\"]').remove(); window.dealwiseCart.setCart([]); window.location.href='index.html';" 
-                style="width: 100%; background: var(--accent); color: #001; border: none; padding: 14px; border-radius: 12px; font-weight: 700 paternal; font-size: 16px; cursor: pointer;">
-          Continue Shopping
-        </button>
-      </div>
-    `;
-    
-    document.body.appendChild(orderDiv);
-  };
+    const dialog = document.createElement('dialog');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Preview demo order';
+    const summary = document.createElement('p');
+    summary.textContent = 'Place a test order using the current catalog prices. No payment or delivery is processed.';
+    const actions = document.createElement('form');
+    actions.method = 'dialog';
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    const confirm = document.createElement('button');
+    confirm.textContent = 'Save demo order';
+    confirm.type = 'button';
+    actions.append(cancel, confirm);
+    dialog.setAttribute('aria-label', heading.textContent);
+    dialog.append(heading, summary, actions);
+    document.body.appendChild(dialog);
+    dialog.addEventListener('close', () => dialog.remove());
+    confirm.addEventListener('click', async () => {
+      confirm.disabled = true;
+      cancel.disabled = true;
+      const items = cart.map(item => ({dealId: Number(item.id.slice(1)), quantity: item.quantity || 1}));
+      try {
+        const response = await fetch('/api/orders', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
+          body: JSON.stringify(items)
+        });
+        if (response.status === 401) {
+          location.href = 'login.html';
+          return;
+        }
+        if (!response.ok) {
+          summary.textContent = 'Checkout failed. Check the catalog and keep each quantity between 1 and 10.';
+          return;
+        }
+        window.dealwiseCart.setCart([]);
+        location.href = 'purchase-history.html';
+      } catch {
+        summary.textContent = 'Could not confirm the order. Check your order history before trying again.';
+      } finally {
+        confirm.disabled = false;
+        cancel.disabled = false;
+      }
+    });
+    dialog.showModal();
+  });
 
   renderCart();
 });

@@ -420,94 +420,29 @@
       </div>
     </div>
 
-    <div class="history-filters">
-      <button class="filter-btn active" onclick="filterOrders('all')">All Orders</button>
-      <button class="filter-btn" onclick="filterOrders('delivered')">Delivered</button>
-      <button class="filter-btn" onclick="filterOrders('shipped')">Shipped</button>
-      <button class="filter-btn" onclick="filterOrders('pending')">Pending</button>
-    </div>
-
     <div id="purchaseHistory"></div>
   </div>
 
   <script>
-    // Sample purchase history data
-    const PURCHASE_HISTORY_SAMPLE = [
-      {
-        id: 'ORD-001',
-        date: '2025-01-15',
-        status: 'delivered',
-        items: [
-          { name: 'Wireless Headphones', price: '₹2,499', quantity: 1, image: 'images/headphones.jpg' },
-          { name: 'Bluetooth Speaker', price: '₹1,299', quantity: 1, image: 'images/headphones.jpg' }
-        ],
-        total: '₹3,798'
-      },
-      {
-        id: 'ORD-002',
-        date: '2025-01-10',
-        status: 'shipped',
-        items: [
-          { name: 'Smartwatch Series 6', price: '₹8,999', quantity: 1, image: 'images/smartwatch.jpg' }
-        ],
-        total: '₹8,999'
-      },
-      {
-        id: 'ORD-003',
-        date: '2025-01-05',
-        status: 'delivered',
-        items: [
-          { name: 'RGB Gaming Keyboard', price: '₹1,799', quantity: 2, image: 'images/keyboard.jpg' },
-          { name: 'Wireless Mouse', price: '₹899', quantity: 1, image: 'images/keyboard.jpg' }
-        ],
-        total: '₹4,497'
-      },
-      {
-        id: 'ORD-004',
-        date: '2024-12-28',
-        status: 'pending',
-        items: [
-          { name: '4K Smart TV', price: '₹49,999', quantity: 1, image: 'images/smartwatch.jpg' }
-        ],
-        total: '₹49,999'
-      }
-    ];
+    let PURCHASE_HISTORY = [];
+    const formatMoney = paise => (paise / 100).toLocaleString('en-IN', {style: 'currency', currency: 'INR'});
 
-    let currentFilter = 'all';
-    function loadOrders(){
-      try {
-        const fromLS = JSON.parse(localStorage.getItem('dealwise_orders') || '[]');
-        return fromLS.length ? fromLS : PURCHASE_HISTORY_SAMPLE;
-      } catch(e){
-        return PURCHASE_HISTORY_SAMPLE;
-      }
-    }
-    let PURCHASE_HISTORY = loadOrders();
-
-    function filterOrders(status) {
-      currentFilter = status;
-      
-      // Update filter buttons
-      document.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.classList.remove('active');
-      });
-      event.target.classList.add('active');
-      
-      renderPurchaseHistory();
+    function escapeOrderText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
     }
 
     function renderPurchaseHistory() {
       const container = document.getElementById('purchaseHistory');
-      const filteredOrders = currentFilter === 'all' 
-        ? PURCHASE_HISTORY 
-        : PURCHASE_HISTORY.filter(order => order.status === currentFilter);
+      const filteredOrders = PURCHASE_HISTORY;
 
       if (filteredOrders.length === 0) {
         container.innerHTML = `
           <div class="empty-state">
             <div class="empty-icon">📦</div>
             <div class="empty-title">No orders found</div>
-            <div class="empty-description">You haven't made any ${currentFilter === 'all' ? '' : currentFilter} orders yet.</div>
+            <div class="empty-description">You haven't saved any demo orders yet.</div>
             <button class="shop-btn" onclick="DealWiseUtils.navigateTo('index.html')">Start Shopping</button>
           </div>
         `;
@@ -518,26 +453,26 @@
         <div class="purchase-item">
           <div class="purchase-header">
             <div>
-              <strong>Order #${order.id}</strong>
-              <div class="purchase-date">${new Date(order.date).toLocaleDateString('en-IN', { 
+              <strong>Order #${escapeOrderText(order.id)}</strong>
+              <div class="purchase-date">${new Date(order.createdAt).toLocaleDateString('en-IN', {
                 year: 'numeric', 
                 month: 'long', 
                 day: 'numeric' 
               })}</div>
             </div>
-            <div class="purchase-status status-${order.status}">
-              ${order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+            <div class="purchase-status status-pending">
+              Demo
             </div>
           </div>
           
           <div class="purchase-items">
             ${order.items.map(item => `
               <div class="purchase-item-detail">
-                <img src="${item.image}" alt="${item.name}" class="item-image" onerror="this.src='assets/placeholder.svg'">
+                <img src="assets/logo.svg" alt="${escapeOrderText(item.title)}" class="item-image" onerror="this.src='assets/placeholder.svg'">
                 <div class="item-details">
-                  <div class="item-name">${item.name}</div>
-                  <div class="item-price">${item.price}</div>
-                  <div class="item-quantity">Quantity: ${item.quantity}</div>
+                  <div class="item-name">${escapeOrderText(item.title)}</div>
+                  <div class="item-price">${formatMoney(item.unitPaise)}</div>
+                  <div class="item-quantity">Quantity: ${escapeOrderText(item.quantity)}</div>
                 </div>
               </div>
             `).join('')}
@@ -545,7 +480,7 @@
           
           <div class="purchase-total">
             <div class="total-label">Total Amount</div>
-            <div class="total-amount">${order.total}</div>
+            <div class="total-amount">${formatMoney(order.totalPaise)}</div>
           </div>
         </div>
       `).join('');
@@ -554,20 +489,37 @@
     function updateStats() {
       const totalOrders = PURCHASE_HISTORY.length;
       const totalSpent = PURCHASE_HISTORY.reduce((sum, order) => {
-        return sum + parseInt(order.total.replace(/[₹,]/g, ''));
+        return sum + order.totalPaise;
       }, 0);
-      const avgOrder = totalSpent / totalOrders;
+      const avgOrder = totalOrders ? totalSpent / totalOrders : 0;
 
       document.getElementById('totalOrders').textContent = totalOrders;
-      document.getElementById('totalSpent').textContent = `₹${totalSpent.toLocaleString('en-IN')}`;
-      document.getElementById('avgOrder').textContent = `₹${Math.round(avgOrder).toLocaleString('en-IN')}`;
+      document.getElementById('totalSpent').textContent = formatMoney(totalSpent);
+      document.getElementById('avgOrder').textContent = formatMoney(avgOrder);
     }
 
     // Initialize page
-    document.addEventListener('DOMContentLoaded', () => {
-      PURCHASE_HISTORY = loadOrders();
-      updateStats();
-      renderPurchaseHistory();
+    document.addEventListener('DOMContentLoaded', async () => {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        location.replace('login.html');
+        return;
+      }
+      const panel = document.getElementById('purchaseHistory');
+      panel.textContent = 'Loading test orders…';
+      try {
+        const response = await fetch('/api/orders', {headers: {Authorization: `Bearer ${token}`}});
+        if (response.status === 401) {
+          location.replace('login.html');
+          return;
+        }
+        if (!response.ok) throw new Error();
+        PURCHASE_HISTORY = await response.json();
+        updateStats();
+        renderPurchaseHistory();
+      } catch {
+        panel.textContent = 'Order history is unavailable. Refresh the page to try again.';
+      }
     });
   </script>
   </main>

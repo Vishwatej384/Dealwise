@@ -5,7 +5,7 @@ class DealWiseAuth {
   constructor() {
     this.user = null;
     this.token = null;
-    this.apiBase = "http://localhost:8080/api/auth"; // ✅ Your backend base URL
+    this.apiBase = "/api/auth"; // ✅ Your backend base URL
   }
 
   init() {
@@ -70,7 +70,6 @@ class DealWiseAuth {
           color: #001; display: flex; align-items: center; justify-content: center;
           font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 0 10px rgba(0,200,255,0.3);
         ">
-          ${initials}
         </div>
         <button id="logoutBtn" style="
           background: #ff4757; border: none; color: white; padding: 8px 14px;
@@ -79,7 +78,7 @@ class DealWiseAuth {
       </div>
     `;
 
-    // Setup event listeners
+    navRight.querySelector('.user-avatar').textContent = initials;
     this.setupEventListeners();
     
     // Update cart count

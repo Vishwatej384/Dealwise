@@ -49,15 +49,15 @@
       <h3 style="margin:0 0 8px">Sign Up</h3>
       <p class="muted small">Create your DealWise account below.</p>
       <form id="signupForm" style="margin-top:12px">
-        <input id="name" placeholder="Full Name" required />
-        <input id="email" type="email" placeholder="Email" required />
-        <input id="password" type="password" placeholder="Password" required />
+        <input id="name" aria-label="Name" autocomplete="name" placeholder="Full Name" required />
+        <input id="email" type="email" aria-label="Email" autocomplete="email" placeholder="Email" required />
+        <input id="password" type="password" aria-label="Password" autocomplete="new-password" minlength="8" placeholder="Password" required />
         <div style="margin-top:12px; display:flex; gap:10px;">
-          <button id="createAccountBtn" class="btn-accent" type="button">Create Account</button>
+          <button id="createAccountBtn" class="btn-accent" type="submit">Create Account</button>
           <button type="button" onclick="location.href='index.html'" class="btn-ghost" style="border:1px solid rgba(255,255,255,0.04);padding:10px 12px;border-radius:8px;color:var(--muted)">Back</button>
         </div>
       </form>
-      <p style="margin-top:12px" class="small muted" id="errorMsg"></p>
+      <p style="margin-top:12px" class="small muted" id="errorMsg" role="status"></p>
     </div>
   </div>
 
@@ -73,49 +73,33 @@
   </footer>
 
   <script>
-document.getElementById("createAccountBtn").addEventListener("click", function (e) {
-  e.preventDefault();
-
-  const name = document.getElementById("name").value.trim();
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value.trim();
-  const errorMsg = document.getElementById("errorMsg");
-
-  if (!name || !email || !password) {
-    errorMsg.textContent = "All fields are required.";
-    errorMsg.style.color = "red";
-    return;
-  }
-
-  const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
-  if (!emailPattern.test(email)) {
-    errorMsg.textContent = "Please enter a valid email.";
-    errorMsg.style.color = "red";
-    return;
-  }
-
-  errorMsg.textContent = "";
-
-  // ✅ success popup
-  const popup = document.createElement("div");
-  popup.textContent = "✅ Account created successfully!";
-  popup.style.position = "fixed";
-  popup.style.bottom = "20px";
-  popup.style.right = "20px";
-  popup.style.background = "#00d2ff";
-  popup.style.color = "#000";
-  popup.style.padding = "10px 20px";
-  popup.style.borderRadius = "25px";
-  popup.style.fontWeight = "600";
-  popup.style.zIndex = "1000";
-  document.body.appendChild(popup);
-
-  setTimeout(() => {
-    popup.remove();
-    window.location.href = "login.html"; // redirect to login
-  }, 2000);
-});
+  document.getElementById("signupForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = document.getElementById("createAccountBtn");
+    const status = document.getElementById("errorMsg");
+    const username = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    button.disabled = true;
+    status.textContent = "Creating account…";
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({username, email, password})
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        status.textContent = result.message || "Account creation failed.";
+        return;
+      }
+      location.href = "login.html";
+    } catch {
+      status.textContent = "Could not reach Dealwise. Try again.";
+    } finally {
+      button.disabled = false;
+    }
+  });
 </script>
-
 </body>
 </html>

@@ -1,101 +1,52 @@
-// src/main/java/com/dealwise/controller/ProfileController.java
 package com.dealwise.controller;
 
 import com.dealwise.dao.UserDao;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
+import com.dealwise.security.JwtService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.nio.charset.StandardCharsets;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashMap;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/profile")
 public class ProfileController {
+    private final UserDao users;
+    private final JwtService tokens;
 
-    private final UserDao userDao = new UserDao();
-
-    @Value("${dealwise.jwt.secret}")
-    private String jwtSecret;
+    public ProfileController(UserDao users, JwtService tokens) {
+        this.users = users;
+        this.tokens = tokens;
+    }
 
     @GetMapping
-    public Map<String, Object> getProfile(@RequestHeader("Authorization") String authHeader) throws SQLException {
-        Map<String, Object> response = new HashMap<>();
-        
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-            var key = Keys.hmacShaKeyFor(keyBytes);
-            
-            Claims claims = Jwts.parserBuilder()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getBody();
-            
-            int userId = Integer.parseInt(claims.getSubject());
-            
-            try (ResultSet rs = userDao.findById(userId)) {
-                if (rs.next()) {
-                    response.put("success", true);
-                    response.put("id", rs.getInt("id"));
-                    response.put("username", rs.getString("username"));
-                    response.put("email", rs.getString("email"));
-                    response.put("created_at", rs.getTimestamp("created_at"));
-                } else {
-                    response.put("success", false);
-                    response.put("message", "User not found");
-                }
-            }
-        } catch (Exception e) {
-            response.put("success", false);
-            response.put("message", "Invalid token");
-            e.printStackTrace(); // Log the actual error for debugging
-        }
-        
-        return response;
+    public ResponseEntity<Map<String, Object>> getProfile(
+            @RequestHeader(value = "Authorization", required = false) String authorization) throws SQLException {
+        var account = users.findById(tokens.userId(authorization));
+        if (account == null) return AuthController.error(HttpStatus.NOT_FOUND, "User not found.");
+        return ResponseEntity.ok(Map.of("success", true, "id", account.id(),
+                "username", account.username(), "email", account.email(), "created_at", account.createdAt()));
     }
 
     @PutMapping
-    public Map<String, Object> updateProfile(@RequestHeader("Authorization") String authHeader, 
-                                            @RequestBody Map<String, String> body) throws SQLException {
-        Map<String, Object> response = new HashMap<>();
-        
-        try {
-            String token = authHeader.replace("Bearer ", "");
-            byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-            var key = Keys.hmacShaKeyFor(keyBytes);
-            
-            Claims claims = Jwts.parserBuilder()
-                    .setSigningKey(key)
-                    .build()
-                    .parseClaimsJws(token)
-                    .getBody();
-            
-            int userId = Integer.parseInt(claims.getSubject());
-            String username = body.get("username");
-            String email = body.get("email");
-            
-            boolean updated = userDao.updateUser(userId, username, email);
-            
-            if (updated) {
-                response.put("success", true);
-                response.put("message", "Profile updated successfully");
-            } else {
-                response.put("success", false);
-                response.put("message", "Failed to update profile");
-            }
-        } catch (Exception e) {
-            response.put("success", false);
-            response.put("message", "Invalid token or update failed");
-            e.printStackTrace(); // Log the actual error for debugging
+    public ResponseEntity<Map<String, Object>> updateProfile(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, String> body) throws SQLException {
+        int id = tokens.userId(authorization);
+        String username = body.get("username");
+        String email = AuthController.normalizeEmail(body.get("email"));
+        if (!AuthController.validProfile(username, email)) {
+            return AuthController.error(HttpStatus.BAD_REQUEST, "Enter a name and a valid email.");
         }
-        
-        return response;
+        try {
+            if (!users.updateUser(id, username.trim(), email)) {
+                return AuthController.error(HttpStatus.NOT_FOUND, "User not found.");
+            }
+        } catch (SQLIntegrityConstraintViolationException duplicate) {
+            return AuthController.error(HttpStatus.CONFLICT, "That email is already in use.");
+        }
+        return ResponseEntity.ok(Map.of("success", true, "username", username.trim(), "email", email));
     }
 }

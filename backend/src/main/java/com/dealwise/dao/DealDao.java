@@ -2,17 +2,25 @@
 package com.dealwise.dao;
 
 import com.dealwise.model.Deal;
-import com.dealwise.util.DBUtil;
+import javax.sql.DataSource;
+import org.springframework.stereotype.Repository;
 
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+@Repository
 public class DealDao {
+    private final DataSource dataSource;
+
+    public DealDao(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
 
     public List<Deal> getAllDeals() throws SQLException {
         String sql = "SELECT * FROM deals ORDER BY created_at DESC";
-        try (Connection c = DBUtil.getConnection();
+        try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             List<Deal> list = new ArrayList<>();
@@ -26,7 +34,7 @@ public class DealDao {
 
     public Deal getDealById(int id) throws SQLException {
         String sql = "SELECT * FROM deals WHERE id = ?";
-        try (Connection c = DBUtil.getConnection();
+        try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -38,7 +46,7 @@ public class DealDao {
 
     public List<String> getCategories() throws SQLException {
         String sql = "SELECT DISTINCT category FROM deals";
-        try (Connection c = DBUtil.getConnection();
+        try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             List<String> cats = new ArrayList<>();
@@ -49,7 +57,7 @@ public class DealDao {
 
     public List<Deal> getTopDeals(int limit) throws SQLException {
         String sql = "SELECT * FROM deals ORDER BY created_at DESC LIMIT ?";
-        try (Connection c = DBUtil.getConnection();
+        try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, limit);
             try (ResultSet rs = ps.executeQuery()) {

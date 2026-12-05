@@ -12,7 +12,11 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api")
 public class DealController {
-    private final DealDao dao = new DealDao();
+    private final DealDao dao;
+
+    public DealController(DealDao dao) {
+        this.dao = dao;
+    }
 
     @GetMapping("/deals")
     public List<Deal> getDeals(@RequestParam(required = false) String category) throws SQLException {
@@ -25,7 +29,10 @@ public class DealController {
 
     @GetMapping("/deals/{id}")
     public Deal getDeal(@PathVariable int id) throws SQLException {
-        return dao.getDealById(id);
+        Deal deal = dao.getDealById(id);
+        if (deal == null) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND);
+        return deal;
     }
 
     @GetMapping("/categories")
@@ -35,6 +42,6 @@ public class DealController {
 
     @GetMapping("/topdeals")
     public List<Deal> topDeals(@RequestParam(defaultValue = "6") int limit) throws SQLException {
-        return dao.getTopDeals(limit);
+        return dao.getTopDeals(Math.max(1, Math.min(100, limit)));
     }
 }

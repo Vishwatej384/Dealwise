@@ -384,20 +384,20 @@
     </section>
 
   
+    <section class="container" aria-labelledby="topDealsTitle">
+      <h2 class="section-title" id="topDealsTitle">Sample Deals</h2>
+      <div class="deals-grid" id="dealsGrid"></div>
+    </section>
+
     <!-- ABOUT -->
     <section id="about" class="container about">
       <h2 class="section-title">About DealWise</h2>
       <div class="about-grid" style="gap:18px; align-items:center;">
         <div style="flex:1">
-          <p style="color:var(--muted); max-width:56ch">DealWise curates verified offers and user feedback so you can shop confidently — saving time and money. We combine smart discovery, price tracking and community trust.</p>
-          <ul style="color:var(--muted)">
-            <li>Multi-source deal consolidation</li>
-            <li>Honest reviews & ratings</li>
-            <li>Price history & alerts</li>
-          </ul>
+          <p style="color:var(--muted); max-width:56ch">Browse sample offers, compare products, and try the cart in the Dealwise demo.</p>
         </div>
         <div class="about-image">
-          <img src="/shopping.svg" alt="About" style="width:320px; border-radius:10px;" onerror="this.src='assets/placeholder.svg'">
+          <img src="assets/shopping.svg" alt="About" style="width:320px; border-radius:10px;" onerror="this.src='assets/placeholder.svg'">
         </div>
       </div>
     </section>
@@ -453,7 +453,6 @@
   <script src="js/enhancements.js"></script>
   <script src="js/features.js"></script>
   <script src="js/chatbot.js"></script>
-  <script src="js/main.js"></script>
   <script>
     /**********************************************
      * DealWise index.js (inline) - Dark + lively
@@ -461,7 +460,7 @@
 
     // ---------- CONFIG ----------
     // If your backend runs elsewhere, change API_BASE
-    const API_BASE = 'http://localhost:8080/api';
+    const API_BASE = '/api';
 
     // ---------- SAMPLE DATA built from catalog with realistic prices ----------
     function getCatalog(){ try { return JSON.parse(localStorage.getItem('dealwise_catalog')||'{}'); } catch(e){ return {}; } }
@@ -595,25 +594,43 @@
     }
 
     // ---------- Render deals to grid ----------
+    function escapeDealText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
+    function dealImage(value) {
+      try {
+        const url = new URL(value || 'assets/placeholder.svg', location.href);
+        if (['http:', 'https:'].includes(url.protocol)) return escapeDealText(url.href);
+      } catch {}
+      return 'assets/placeholder.svg';
+    }
+
     function renderDealsList(deals){
       const grid = document.getElementById('dealsGrid');
       if(!grid) return;
       grid.innerHTML = '';
-      deals.forEach((d, index) => {
+      deals.filter(d => /^[\w-]+$/.test(d.id)).forEach((d, index) => {
         const card = document.createElement('div');
         card.className = `deal-card slide-up stagger-${Math.min(index + 1, 6)}`;
         card.innerHTML = `
-          <img src="${d.img || 'https://images.unsplash.com/photo-1585386959984-a4155223f8a2?auto=format&fit=crop&w=1000&q=80'}" alt="${d.title}">
-          <h3>${d.title}</h3>
-          <p class="muted">${d.note}</p>
+          <img src="${dealImage(d.img)}" alt="${escapeDealText(d.title)}">
+          <h3>${escapeDealText(d.title)}</h3>
+          <p class="muted">${escapeDealText(d.note)}</p>
           <div class="deal-actions">
-            <div class="price">${d.price}</div>
+            <div class="price">${escapeDealText(d.price)}</div>
             <div style="display:flex;gap:8px;">
-              <button class="btn-ghost" data-id="${d.id}" onclick="navigateTo('product-detail.html?id=${d.id}')">View</button>
+              <button class="btn-ghost" data-id="${d.id}">View</button>
               <button class="btn-accent" data-id="${d.id}">Add</button>
             </div>
           </div>
         `;
+        card.querySelector('.btn-ghost').addEventListener('click', () => {
+          localStorage.setItem('dealwise_view_item', JSON.stringify(d));
+          navigateTo(`product-detail.html?id=${d.id}`);
+        });
         grid.appendChild(card);
       });
       // Always re-bind Add handlers:
@@ -695,28 +712,6 @@
     window.addToCartByData = addToCartByData;
     window.addToCartFromButton = addToCartFromButton;
     window.navigateTo = navigateTo;
-
-      // --- Update cart count dynamically ---
-document.addEventListener('DOMContentLoaded', () => {
-  updateCartCount(); // already in your code, but ensures refresh works
-
-  // redirect to cart page when clicking cart icon
-  const cartBtn = document.querySelector('.cart-icon') || document.getElementById('cartButton');
-  if(cartBtn){
-    cartBtn.addEventListener('click', () => {
-      window.location.href = 'cart.html';
-    });
-  }
-});
-
-// Robust fallback: delegate Add buttons site-wide in case nodes are recreated
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('.btn-accent[data-id]');
-  if (!btn) return;
-  try {
-    addToCartFromButton(btn);
-  } catch {}
-});
 
   </script>
 

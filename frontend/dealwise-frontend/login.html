@@ -51,14 +51,14 @@
       <h3 style="margin:0 0 8px">Login</h3>
       <p class="muted small">Use your email and password to sign in.</p>
       <form id="loginForm" style="margin-top:12px">
-        <input id="loginEmail" placeholder="Email" required />
-        <input id="loginPass" type="password" placeholder="Password" required />
+        <input id="loginEmail" type="email" aria-label="Email" autocomplete="email" placeholder="Email" required />
+        <input id="loginPass" type="password" aria-label="Password" autocomplete="current-password" placeholder="Password" required />
         <div style="margin-top:12px; display:flex; gap:10px;">
           <button class="btn-accent" type="submit">Sign In</button>
           <button type="button" onclick="location.href='index.html'" class="btn-ghost" style="border:1px solid rgba(255,255,255,0.04);padding:10px 12px;border-radius:8px;color:var(--muted)">Back</button>
         </div>
       </form>
-      <p style="margin-top:12px" class="small muted" id="loginMessage"></p>
+      <p style="margin-top:12px" class="small muted" id="loginMessage" role="status"></p>
     </div>
   </div>
 
@@ -82,7 +82,7 @@
       msg.textContent = "Signing in...";
       
       try {
-        const res = await fetch("http://localhost:8080/api/auth/login", {
+        const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password })
@@ -94,20 +94,10 @@
           msg.style.color = "#00c8ff";
           msg.textContent = "Login successful! Redirecting...";
 
-          // ✅ Fetch profile data using token
-          fetch("http://localhost:8080/api/profile", {
-            headers: {
-              Authorization: "Bearer " + data.token
-            }
-          })
-          .then(r => r.json())
-          .then(profile => console.log("Profile data:", profile))
-          .catch(err => console.error("Profile fetch failed:", err));
-
           setTimeout(()=> location.href="index.html", 1000);
         } else {
           msg.style.color = "tomato";
-          msg.textContent = data.error || "Invalid credentials";
+          msg.textContent = data.message || "Invalid credentials";
         }
       } catch (err) {
         msg.style.color = "tomato";
