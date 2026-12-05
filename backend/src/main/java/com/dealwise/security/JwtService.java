@@ -18,7 +18,11 @@ import javax.crypto.SecretKey;
 public class JwtService {
     private final SecretKey key;
 
-    public JwtService(@Value("${dealwise.jwt.secret}") String secret) {
+    public JwtService(@Value("${dealwise.jwt.secret}") String secret,
+                      @Value("${dealwise.jwt.require-secret:false}") boolean requireSecret) {
+        if (requireSecret && secret.isBlank()) {
+            throw new IllegalStateException("DEALWISE_JWT_SECRET must be set for production.");
+        }
         key = secret.isBlank()
                 ? Keys.secretKeyFor(io.jsonwebtoken.SignatureAlgorithm.HS256)
                 : Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));

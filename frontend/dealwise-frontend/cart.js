@@ -120,11 +120,15 @@ document.addEventListener("DOMContentLoaded", () => {
       confirm.disabled = true;
       cancel.disabled = true;
       const items = cart.map(item => ({dealId: Number(item.id.slice(1)), quantity: item.quantity || 1}));
+      const body = JSON.stringify(items);
       try {
+        const previous = JSON.parse(sessionStorage.getItem('dealwise_checkout') || 'null');
+        const requestId = previous?.body === body ? previous.id : crypto.randomUUID();
+        sessionStorage.setItem('dealwise_checkout', JSON.stringify({body, id: requestId}));
         const response = await fetch('/api/orders', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
-          body: JSON.stringify(items)
+          headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Idempotency-Key': requestId},
+          body
         });
         if (response.status === 401) {
           location.href = 'login.html';
@@ -134,6 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
           summary.textContent = 'Checkout failed. Check the catalog and keep each quantity between 1 and 10.';
           return;
         }
+        sessionStorage.removeItem('dealwise_checkout');
         window.dealwiseCart.setCart([]);
         location.href = 'purchase-history.html';
       } catch {

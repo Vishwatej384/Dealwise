@@ -1,0 +1,26 @@
+name: Verify Dealwise
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: mvn -B -f backend/pom.xml clean verify
+      - run: docker build -t dealwise:ci .
+      - name: Probe the production container
+        run: |
+          docker run -d --name dealwise-ci -p 127.0.0.1:18080:8080 \
+            -e DEALWISE_JWT_SECRET="$(openssl rand -hex 32)" dealwise:ci
+          if ! curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/deals; then
+            docker logs dealwise-ci
+            exit 1
+          fi

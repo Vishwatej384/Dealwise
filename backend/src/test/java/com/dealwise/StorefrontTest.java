@@ -74,6 +74,28 @@ class StorefrontTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void retriesSameCheckoutWithoutCreatingAnotherOrder() throws Exception {
+        String owner = registerAndSignIn("order-retry@example.com");
+        String key = java.util.UUID.randomUUID().toString();
+        String items = """
+                [{"dealId":1,"quantity":1}]
+                """;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            http.perform(post("/api/orders").header("Authorization", owner)
+                            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(items))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(key));
+        }
+        http.perform(post("/api/orders").header("Authorization", owner)
+                        .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"dealId":1,"quantity":2}]
+                                """))
+                .andExpect(status().isConflict());
+        http.perform(get("/api/orders").header("Authorization", owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
     private String registerAndSignIn(String email) throws Exception {
         String credentials = json.writeValueAsString(java.util.Map.of(
                 "email", email, "password", "order-test-password", "username", "Order tester"));

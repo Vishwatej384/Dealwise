@@ -27,7 +27,7 @@ public class OrderService {
     private record OrderRow(String id, Instant createdAt, long totalPaise) {}
 
     @Transactional
-    public Receipt checkout(int userId, List<Purchase> purchases) {
+    public Receipt checkout(int userId, UUID requestId, List<Purchase> purchases) {
         if (purchases == null || purchases.isEmpty() || purchases.size() > 20) {
             throw invalid("Choose between 1 and 20 catalog items.");
         }
@@ -47,7 +47,7 @@ public class OrderService {
             items.add(item);
             total = Math.addExact(total, Math.multiplyExact(item.unitPaise(), item.quantity()));
         }
-        String id = UUID.randomUUID().toString();
+        String id = requestId.toString();
         db.update("INSERT INTO storefront_orders (id, user_id, total_paise) VALUES (?, ?, ?)",
                 id, userId, total);
         for (Line item : items) {
@@ -56,7 +56,7 @@ public class OrderService {
                     VALUES (?, ?, ?, ?, ?)
                     """, id, item.dealId(), item.title(), item.quantity(), item.unitPaise());
         }
-        return new Receipt(id, Instant.now(), total, items);
+        return receipt(userId, id);
     }
 
     public List<Receipt> history(int userId) {
@@ -65,12 +65,23 @@ public class OrderService {
                 WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
                 """, (row, index) -> new OrderRow(row.getString("id"),
                 row.getTimestamp("created_at").toInstant(), row.getLong("total_paise")), userId);
-        return rows.stream().map(row -> new Receipt(row.id(), row.createdAt(), row.totalPaise(),
-                db.query("""
-                        SELECT deal_id, title, quantity, unit_paise FROM storefront_order_items
-                        WHERE order_id = ? ORDER BY deal_id
-                        """, (item, index) -> new Line(item.getInt("deal_id"), item.getString("title"),
-                        item.getInt("quantity"), item.getLong("unit_paise")), row.id()))).toList();
+        return rows.stream().map(this::readReceipt).toList();
+    }
+
+    public Receipt receipt(int userId, String id) {
+        return db.query("""
+                SELECT id, total_paise, created_at FROM storefront_orders WHERE user_id = ? AND id = ?
+                """, (row, index) -> new OrderRow(row.getString("id"),
+                row.getTimestamp("created_at").toInstant(), row.getLong("total_paise")), userId, id)
+                .stream().findFirst().map(this::readReceipt).orElse(null);
+    }
+
+    private Receipt readReceipt(OrderRow row) {
+        return new Receipt(row.id(), row.createdAt(), row.totalPaise(), db.query("""
+                SELECT deal_id, title, quantity, unit_paise FROM storefront_order_items
+                WHERE order_id = ? ORDER BY deal_id
+                """, (item, index) -> new Line(item.getInt("deal_id"), item.getString("title"),
+                item.getInt("quantity"), item.getLong("unit_paise")), row.id()));
     }
 
     private static long toPaise(String price) {

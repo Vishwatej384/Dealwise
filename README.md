@@ -55,3 +55,7 @@ Export a randomly generated `DEALWISE_JWT_SECRET` before starting the container.
 The production profile requires it. Public hosting needs TLS at the reverse
 proxy and persistent writable storage for H2, or a separately managed database.
 Use a single replica with H2.
+
+The checkout client sends a UUID in the `Idempotency-Key` header. Repeating
+that key with the same items returns the existing receipt. Reusing it with
+different items returns a conflict. Run the test suite before releasing.
