@@ -20,7 +20,7 @@ jobs:
         run: |
           docker run -d --name dealwise-ci -p 127.0.0.1:18080:8080 \
             -e DEALWISE_JWT_SECRET="$(openssl rand -hex 32)" dealwise:ci
-          if ! curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/deals; then
+          if ! curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 4 http://127.0.0.1:18080/api/deals; then
             docker logs dealwise-ci
             exit 1
           fi
